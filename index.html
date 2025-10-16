@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎨 Virtual Paint Using Camera - JavaScript</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0d1117;
+      color: #fff;
+      font-family: 'Poppins', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    h1 { margin-bottom: 10px; color: #58a6ff; }
+    #video {
+      border: 3px solid #58a6ff;
+      border-radius: 10px;
+      transform: scaleX(-1);
+    }
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform: scaleX(-1);
+    }
+    .controls {
+      margin-top: 15px;
+    }
+    button {
+      background: #58a6ff;
+      border: none;
+      color: white;
+      padding: 10px 18px;
+      font-size: 15px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎨 Virtual Paint Using Camera</h1>
+  <video id="video" width="640" height="480" autoplay></video>
+  <canvas id="canvas" width="640" height="480"></canvas>
+  <div class="controls">
+    <button id="clearBtn">Clear Drawing</button>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const clearBtn = document.getElementById('clearBtn');
+
+    let xPrev = null, yPrev = null;
+    let painting = true;
+
+    // Access webcam
+    navigator.mediaDevices.getUserMedia({ video: true }).then((stream) => {
+      video.srcObject = stream;
+    });
+
+    // Color detection parameters (detect red)
+    const targetColor = { r: 200, g: 40, b: 40 };
+    const tolerance = 60;
+
+    function colorMatch(r, g, b) {
+      return (
+        Math.abs(r - targetColor.r) < tolerance &&
+        Math.abs(g - targetColor.g) < tolerance &&
+        Math.abs(b - targetColor.b) < tolerance
+      );
+    }
+
+    function draw(x, y) {
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#ff4757';
+      ctx.beginPath();
+      if (xPrev !== null && yPrev !== null) {
+        ctx.moveTo(xPrev, yPrev);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+      xPrev = x;
+      yPrev = y;
+    }
+
+    function detectColor() {
+      const tempCanvas = document.createElement('canvas');
+      const tempCtx = tempCanvas.getContext('2d');
+      tempCanvas.width = video.videoWidth;
+      tempCanvas.height = video.videoHeight;
+      tempCtx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+      const frame = tempCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+      const { data } = frame;
+
+      let avgX = 0, avgY = 0, count = 0;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (colorMatch(r, g, b)) {
+          const pixelIndex = i / 4;
+          const x = pixelIndex % tempCanvas.width;
+          const y = Math.floor(pixelIndex / tempCanvas.width);
+          avgX += x;
+          avgY += y;
+          count++;
+        }
+      }
+
+      if (count > 0) {
+        const x = avgX / count;
+        const y = avgY / count;
+        if (painting) draw(x, y);
+      } else {
+        xPrev = null;
+        yPrev = null;
+      }
+
+      requestAnimationFrame(detectColor);
+    }
+
+    clearBtn.addEventListener('click', () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
+
+    video.addEventListener('play', () => {
+      requestAnimationFrame(detectColor);
+    });
+  </script>
+</body>
+</html>
